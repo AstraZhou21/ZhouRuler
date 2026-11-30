@@ -1,0 +1,306 @@
+{
+  "author": "Astra Zhou",
+  "_comment": [
+    "输入侧规则：决定这句话该不该交给模型。",
+    "命中且 CF >= 0.6 就自己处理，模型根本不参与。",
+    "priority 越大越先跑；CF 越高越确信。",
+    "改完这个文件不用重启守护器（3 秒内自动热加载）。"
+  ],
+  "rules": [
+    {
+      "name": "empty_message",
+      "desc": "空消息或纯标点，别浪费一次推理",
+      "priority": 100,
+      "cf": 0.99,
+      "phase": "input",
+      "when": {
+        "text_len_lt": 2
+      },
+      "then": {
+        "action": "reply",
+        "text": "你说啥？"
+      }
+    },
+    {
+      "name": "direct_datetime",
+      "desc": "日期+时间一起问，本地时间直接答",
+      "priority": 97,
+      "cf": 0.99,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(今天|现在|此刻|当前).{0,6}(几点|时间|日期)"
+          },
+          {
+            "text_len_lt": 40
+          }
+        ]
+      },
+      "then": {
+        "action": "direct_datetime"
+      }
+    },
+    {
+      "name": "direct_date",
+      "desc": "今天几号 / 星期几 —— 小模型最容易答错的常识",
+      "priority": 96,
+      "cf": 0.99,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(今天|今日|现在|当前).{0,4}(几号|周几|星期几|礼拜几|日期|哪一天)"
+          },
+          {
+            "text_len_lt": 40
+          }
+        ]
+      },
+      "then": {
+        "action": "direct_date"
+      }
+    },
+    {
+      "name": "ocr_unreadable",
+      "desc": "有图但 OCR 几乎没认出来 —— 直接要求重发，别让模型猜",
+      "priority": 95,
+      "cf": 0.9,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "has_image": true
+          },
+          {
+            "ocr_len_lt": 20
+          }
+        ]
+      },
+      "then": {
+        "action": "reply",
+        "text": "图片里的文字我没认出来（可能太糊、太小，或者不是文字）。重发一张清楚点的？"
+      }
+    },
+    {
+      "name": "direct_time",
+      "desc": "现在几点",
+      "priority": 95,
+      "cf": 0.98,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(现在|此刻|当前).{0,4}(几点|时间|钟)"
+          },
+          {
+            "text_len_lt": 30
+          }
+        ]
+      },
+      "then": {
+        "action": "direct_time"
+      }
+    },
+    {
+      "name": "base_convert",
+      "desc": "进制转换（0xFF / 255→十六进制 / 二进制 1010）",
+      "priority": 93,
+      "cf": 0.99,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(0[xXbBoO][0-9a-fA-F]+|进制)"
+          },
+          {
+            "text_len_lt": 40
+          }
+        ]
+      },
+      "then": {
+        "action": "base_convert"
+      }
+    },
+    {
+      "name": "direct_math",
+      "desc": "简单四则运算直接算，模型算这个又慢又容易错",
+      "priority": 92,
+      "cf": 0.99,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "^\\s*-?\\d+(\\.\\d+)?\\s*[+\\-*/×÷]\\s*-?\\d+(\\.\\d+)?"
+          },
+          {
+            "text_len_lt": 30
+          }
+        ]
+      },
+      "then": {
+        "action": "direct_math"
+      }
+    },
+    {
+      "name": "unit_convert",
+      "desc": "单位换算（长度/重量/时间/数据）纯查表",
+      "priority": 90,
+      "cf": 0.96,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "\\d+(\\.\\d+)?\\s*[^\\d\\s=]+\\s*(等于|是|=|换算成|换成)\\s*(多少|几)?"
+          },
+          {
+            "text_len_lt": 40
+          }
+        ]
+      },
+      "then": {
+        "action": "unit_convert"
+      }
+    },
+    {
+      "name": "text_transform",
+      "desc": "字符串处理：反转 / 字数 / 大小写",
+      "priority": 89,
+      "cf": 0.97,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(倒过来|反转|反过来|倒序|几个字|多少字|字数|转成大写|转成小写|变成大写|变成小写)"
+          },
+          {
+            "text_len_lt": 60
+          }
+        ]
+      },
+      "then": {
+        "action": "text_transform"
+      }
+    },
+    {
+      "name": "read_file",
+      "desc": "用户明确要读某个文件 —— 自己 open 读出来塞进 prompt，模型只做总结",
+      "priority": 88,
+      "cf": 0.95,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "(读一下|读读看|读读|看看|看下|看一下|打开|读取|查看)\\s*([A-Za-z]:[\\\\/]|[^\\s]+\\.(txt|md|json|csv|log|py|c|h|cpp|ini|yaml|yml|toml))"
+          },
+          {
+            "text_not_has_any": [
+              "写一个",
+              "生成一个",
+              "创建一个"
+            ]
+          }
+        ]
+      },
+      "then": {
+        "action": "read_file"
+      }
+    },
+    {
+      "name": "list_dir",
+      "desc": "「某目录里有什么」——直接列，别让模型猜",
+      "priority": 87,
+      "cf": 0.96,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "[A-Za-z]:[\\\\/]"
+          },
+          {
+            "text_has_regex": "(里有什么|中有哪些|列一下|列出|看看|有哪些文件|目录内容)"
+          },
+          {
+            "text_len_lt": 120
+          }
+        ]
+      },
+      "then": {
+        "action": "list_dir"
+      }
+    },
+    {
+      "name": "web_search",
+      "desc": "用户要求查资料 —— 自己搜，模型只做归纳",
+      "priority": 80,
+      "cf": 0.88,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_any": [
+              "搜索",
+              "搜一下",
+              "查一下",
+              "查查",
+              "百度一下",
+              "网上查",
+              "联网查"
+            ]
+          },
+          {
+            "has_image": false
+          }
+        ]
+      },
+      "then": {
+        "action": "web_search"
+      }
+    },
+    {
+      "name": "ambiguous_math_problem",
+      "desc": "求值题但没说变量取值/范围 —— 直接问，不让它辩论",
+      "priority": 74,
+      "cf": 0.72,
+      "phase": "input",
+      "when": {
+        "all": [
+          {
+            "text_has_regex": "求.{0,40}的?值|计算.{0,40}的?值"
+          },
+          {
+            "text_not_has_any": [
+              "其中",
+              "已知",
+              "设x=",
+              "设 x",
+              "取值范围",
+              "当x"
+            ]
+          },
+          {
+            "text_not_has_regex": "n\\s*=\\s*\\d+|x\\s*=\\s*\\d+|范围是"
+          }
+        ]
+      },
+      "then": {
+        "action": "reply",
+        "text": "题目里变量的取值/范围没写，能补一下吗？"
+      }
+    },
+    {
+      "name": "paste_too_long",
+      "desc": "粘贴了超长内容（>8000 字）—— 先提醒，别硬塞进 32K 上下文还抱怨慢",
+      "priority": 60,
+      "cf": 0.7,
+      "phase": "input",
+      "when": {
+        "text_len_gt": 8000
+      },
+      "then": {
+        "action": "passthrough",
+        "text": "（用户粘贴了超长文本，请只针对最后的问题回答，不要逐字复述原文。）"
+      }
+    }
+  ]
+}
