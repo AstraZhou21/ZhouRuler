@@ -37,7 +37,7 @@ CF 低于阈值（默认 0.6）的结论不执行，交回模型——宁可让�
 
 作者
 ----
-Astra Zhou
+周元勋 (Zhou Yuanxun)
 
 许可
 ----
@@ -46,7 +46,7 @@ MIT
 
 from __future__ import annotations
 
-__author__ = "Astra Zhou"
+__author__ = "Zhou Yuanxun (周元勋)"
 __version__ = "0.1.0"
 __license__ = "MIT"
 
@@ -234,6 +234,8 @@ def _eval_cond(cond, wm):
         return False, "输出正则未命中"
     if "output_len_lt" in cond:
         return (len(wm.model_output) < cond["output_len_lt"]), "输出 %d 字" % len(wm.model_output)
+    if "output_len_gt" in cond:
+        return (len(wm.model_output) > cond["output_len_gt"]), "输出 %d 字" % len(wm.model_output)
     if "any_fact" in cond:
         for name in cond["any_fact"]:
             if name in wm.facts:
@@ -569,6 +571,32 @@ def _strip_prefixes(text, items, limit=3):
     return out, hit
 
 
+def _cut_repeats(txt, min_len=1, max_len=80, keep=2):
+    """砍掉「同一段话反复出现」的尾巴，只留前 keep 次。
+
+    这块扩散模型（盘古 R-7B-Diffusion）收尾阶段会退化成
+    「同一字符 / 同一短句无限重复」——实测出现过一整屏 `，，，，，，，，，`，
+    也有「研发研发研发」「领域领域领域」这种。
+
+    做法：从短到长找「末尾正好重复 >=3 次的最短单元」，保留前 keep 次，
+    末尾补一个省略号。min_len=1 能治单字符复读，min_len=4 不会误伤正常中文。
+    """
+    if not txt:
+        return txt
+    for unit_len in range(min_len, min(max_len, len(txt) // 3) + 1):
+        unit = txt[-unit_len:]
+        if not unit.strip():
+            continue
+        i = len(txt) - unit_len
+        cnt = 1
+        while i - unit_len >= 0 and txt[i - unit_len:i] == unit:
+            cnt += 1
+            i -= unit_len
+        if cnt >= 3:
+            return txt[:i + unit_len * keep].rstrip() + " …"
+    return txt
+
+
 # ---------------------------------------------------------------------------
 # 规则 & 规则库
 # ---------------------------------------------------------------------------
@@ -737,12 +765,25 @@ class Engine(object):
                             out = out2
                     elif action == "strip_sentences":
                         pats = rule.then.get("patterns") or []
+                        # repl 默认空串（删掉）；传 "\\1" 可以「保留一份」
+                        repl = rule.then.get("repl", "")
                         for p in pats:
-                            out = re.sub(p, "", out)
+                            out = re.sub(p, repl, out)
                     elif action == "truncate":
                         n = int(rule.then.get("n", 0))
                         if n > 0 and len(out) > n:
                             out = out[:n]
+                    elif action == "cut_repeats":
+                        # 块扩散 / 贪心解码的复读治理：末尾同一段重复 >=3 次就砍掉
+                        before = len(out)
+                        out = _cut_repeats(
+                            out,
+                            min_len=int(rule.then.get("min_len", 1)),
+                            max_len=int(rule.then.get("max_len", 80)),
+                            keep=int(rule.then.get("keep", 2)),
+                        )
+                        if len(out) != before:
+                            self._log("输出规则 %s：复读已截断 %d → %d 字" % (rule.name, before, len(out)))
                     elif action == "replace":
                         src = rule.then.get("from", "")
                         dst = rule.then.get("to", "")

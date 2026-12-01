@@ -2,7 +2,7 @@
 
 零依赖规则引擎的 C++ 实现。**单个 exe，静态链接，拷走就能跑。**
 
-和 [Python 版](../python/) 行为完全一致：同一套 JSON 规则、同一套 CF 公式、同样的 14 条输入规则 + 8 条输出规则。
+和 [Python 版](../python/) 行为完全一致：同一套 JSON 规则、同一套 CF 公式、同样的 15 条输入规则 + 9 条输出规则。
 
 ---
 
@@ -131,8 +131,8 @@ cpp/
 │   ├── httplib.cpp       cpp-httplib 实现（必须一起编译）
 │   └── LICENSE
 ├── rules/
-│   ├── core_input.json   14 条输入规则
-│   └── core_output.json  8 条输出规则
+│   ├── core_input.json   15 条输入规则
+│   └── core_output.json  9 条输出规则
 └── build/
     └── zhouruler_proxy.exe
 ```

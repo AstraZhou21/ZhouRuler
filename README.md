@@ -81,7 +81,7 @@ curl -X POST http://127.0.0.1:8090/v1/chat/completions \
 
 ---
 
-## 内置 14 条输入规则 / 8 条输出规则
+## 内置 15 条输入规则 / 9 条输出规则
 
 ### 输入侧（接住确定性任务）
 
@@ -96,6 +96,8 @@ curl -X POST http://127.0.0.1:8090/v1/chat/completions \
 | `text_transform` | 89 | 「hello 倒过来」→ olleh、「你好世界 有几个字」 |
 | `read_file` | 88 | 「读一下 D:\a.txt」→ 真读，读不到如实说 |
 | `list_dir` | 87 | 「D:\proj 里有什么」→ 真列 |
+| `web_search` | 80 | 「搜一下 xxx」→ 真搜，结果塞进 prompt |
+| `no_realtime_data` | 78 | 「今天天气怎么样」→ 直接说没实时数据，不编 |
 | `ocr_unreadable` | 95 | 图片识别失败 → 提示重发 |
 | `empty_message` | 100 | 空消息 → 不调模型 |
 | `ambiguous_math_problem` | 74 | 缺条件的题 → 标注假设，**不打断你反问** |
@@ -103,7 +105,9 @@ curl -X POST http://127.0.0.1:8090/v1/chat/completions \
 
 ### 输出侧（削掉模型的坏习惯）
 
-`strip_greeting`（削「好的，我来帮你」）/ `strip_think_lead`（削思考链开头）/ `strip_self_intro`（削「我是华为盘古…」）/ `strip_apology`（削道歉腔）/ `strip_report_style`（削「综上所述，希望对你有帮助」）/ `strip_hedging`（削「可能是…」）/ `strip_repeat_lead`（削块扩散开头复读）/ `strip_dup_sentences`（削整行重复）
+`strip_greeting`（削「好的，我来帮你」/「好吧，」）/ `strip_think_lead`（削思考链开头）/ `strip_self_intro`（削「我是华为盘古…」）/ `strip_apology`（削道歉腔）/ `strip_report_style`（削「综上所述，希望对你有帮助」）/ `strip_hedging`（削「可能是…」）/ `strip_repeat_lead`（削块扩散开头复读）/ `strip_dup_sentences`（削整行重复，**保留一份**）/ `cut_terminal_repeat`（削尾巴上的「，，，，，，」，保留 2 个 + ` …`）
+
+> 最后一条是为块扩散专门加的：盘古在收尾阶段会退化成同一字符无限重复（实测出现过 211 字符里 190 个逗号）。`keep` / `max_len` 都能在 JSON 里改，不用动代码。
 
 ---
 

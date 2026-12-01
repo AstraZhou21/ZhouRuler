@@ -230,8 +230,8 @@ ZhouRuler/
 ├── zhouruler/
 │   └── engine.py                引擎本体（单文件，零依赖，810 行）
 ├── rules/
-│   ├── core_input.json          14 条输入规则
-│   └── core_output.json         8 条输出规则
+│   ├── core_input.json          15 条输入规则
+│   └── core_output.json         9 条输出规则
 ├── zhouruler_proxy.py           OpenAI 兼容中间件
 ├── examples/
 │   ├── standalone.py            最小可用示例
