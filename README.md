@@ -203,7 +203,7 @@ curl -X POST http://127.0.0.1:8090/v1/chat/completions \
 
 ## 许可
 
-MIT License © 2026 Astra Zhou
+MITNC-1.1（MIT + No Claude）© 2026 Astra Zhou，见根目录 `LICENSE`。第三方依赖保留它们自己的许可证。
 
 ---
 

@@ -177,6 +177,6 @@ Windows 11 / i7-13620H / Release 编译：
 
 ## 许可
 
-MIT License © 2026 Astra Zhou
+MITNC-1.1（MIT + No Claude）© 2026 Astra Zhou，见仓库根目录 `LICENSE`。
 
-cpp-httplib 也是 MIT（见 `third_party/LICENSE`）。
+第三方依赖 cpp-httplib 仍是 MIT（见 `third_party/LICENSE`），不受 MITNC 影响。
